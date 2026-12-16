@@ -1,0 +1,67 @@
+name: Rust package and release
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cratesio-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUSTUP_TOOLCHAIN: '1.90.0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: cargo test --locked --all-features --all-targets
+      - run: cargo package --locked
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'nestrust/nestrs-throttler'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - id: version
+        shell: bash
+        run: |
+          python3 - <<'CHECK'
+          import json, os, tomllib
+          from urllib.request import urlopen
+          with open("Cargo.toml", "rb") as file:
+              pkg = tomllib.load(file)["package"]
+          name, version = pkg["name"], pkg["version"]
+          with urlopen(f"https://index.crates.io/{name[:2]}/{name[2:4]}/{name}", timeout=30) as response:
+              rows = [json.loads(line) for line in response]
+          existing = next((row for row in rows if row["vers"] == version), None)
+          if existing and existing.get("yanked"):
+              raise SystemExit(f"{name} {version} is yanked; bump the version.")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("publish=" + ("false" if existing else "true"), file=output)
+          CHECK
+      - id: crates-io
+        if: steps.version.outputs.publish == 'true'
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - if: steps.version.outputs.publish == 'true'
+        run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token }}

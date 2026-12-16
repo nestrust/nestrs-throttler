@@ -8,6 +8,7 @@ extern crate self as throttler;
 
 pub mod hash;
 pub mod interfaces;
+pub mod native;
 pub mod throttler_constants;
 pub mod throttler_decorator;
 pub mod throttler_exception;
@@ -21,6 +22,10 @@ pub use hash::sha256;
 pub use interfaces::{
     ThrottlerLimitDetail, ThrottlerModuleObjectOptions, ThrottlerModuleOptions, ThrottlerOptions,
     ThrottlerRequest, ThrottlerStorage, ThrottlerStorageOptions, ThrottlerStorageRecord,
+};
+pub use native::{
+    NativeThrottler, NativeThrottlerModule, NativeThrottlerOptions, ThrottleBucket,
+    VerifiedThrottlePrincipal,
 };
 pub use throttler_decorator::{
     InjectThrottlerOptions, InjectThrottlerStorage, SkipThrottle, Throttle, ThrottlerMetadata,

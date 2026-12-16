@@ -1,6 +1,6 @@
 [package]
 name = "nestrs-throttler"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 description = "Rust port of @nestjs/throttler with Nest-style module, guard, metadata, and storage APIs."
 license = "MIT"
@@ -14,8 +14,12 @@ documentation = "https://docs.rs/nestrs-throttler"
 name = "throttler"
 
 [dependencies]
-throttler-macros = { path = "../nestrs-throttler-macros", package = "nestrs-throttler-macros", version = "0.1.0" }
+throttler-macros = { package = "nestrs-throttler-macros", version = "0.1.1" }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.10"
 thiserror = "2"
+nest-core = { package = "nestrs-nest", version = "0.2.3" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "net", "io-util", "time"] }

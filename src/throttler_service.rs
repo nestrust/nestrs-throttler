@@ -65,7 +65,7 @@ impl ThrottlerStorageService {
             .or_insert(0) += 1;
         record
             .hitExpirations
-            .push((throttlerName.to_string(), now + ttl as u128));
+            .push((throttlerName.to_string(), now.saturating_add(ttl as u128)));
     }
 }
 
@@ -78,13 +78,33 @@ impl ThrottlerStorage for ThrottlerStorageService {
         blockDuration: u64,
         throttlerName: &str,
     ) -> ThrottlerStorageRecord {
-        let now = Self::now_millis();
+        self.increment_at(
+            key,
+            ttl,
+            limit,
+            blockDuration,
+            throttlerName,
+            Self::now_millis(),
+        )
+    }
+}
+
+impl ThrottlerStorageService {
+    pub(crate) fn increment_at(
+        &mut self,
+        key: &str,
+        ttl: u64,
+        limit: u64,
+        blockDuration: u64,
+        throttlerName: &str,
+        now: u128,
+    ) -> ThrottlerStorageRecord {
         let record =
             self.storage
                 .entry(key.to_string())
                 .or_insert_with(|| ThrottlerStorageOptions {
                     totalHits: HashMap::from([(throttlerName.to_string(), 0)]),
-                    expiresAt: now + ttl as u128,
+                    expiresAt: now.saturating_add(ttl as u128),
                     blockExpiresAt: 0,
                     isBlocked: false,
                     hitExpirations: Vec::new(),
@@ -98,7 +118,7 @@ impl ThrottlerStorage for ThrottlerStorageService {
 
         let mut timeToExpire = Self::ceil_seconds(record.expiresAt, now);
         if timeToExpire <= 0 {
-            record.expiresAt = now + ttl as u128;
+            record.expiresAt = now.saturating_add(ttl as u128);
             timeToExpire = Self::ceil_seconds(record.expiresAt, now);
         }
 
@@ -108,7 +128,7 @@ impl ThrottlerStorage for ThrottlerStorageService {
 
         if record.totalHits.get(throttlerName).copied().unwrap_or(0) > limit && !record.isBlocked {
             record.isBlocked = true;
-            record.blockExpiresAt = now + blockDuration as u128;
+            record.blockExpiresAt = now.saturating_add(blockDuration as u128);
         }
 
         let mut timeToBlockExpire = Self::ceil_seconds(record.blockExpiresAt, now);
